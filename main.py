@@ -56,7 +56,9 @@ def game_score(g):
     spike_age = len(d) - 1 - d.index(mx) if d else 99
     s = 12.0 * slope * shrink + 4.2 * se * shrink
     s += 0.36 * (math.log(max(1.0, med)) - 5.5)
-    s += 0.79 * (fav - 0.05) * 10 + 0.21 * (sess - 13) / 10
+    # Cap extreme quality signals: fav share above 0.10 and sessions above
+    # 25 min are usually small-sample noise / outliers, not extra signal.
+    s += 0.79 * (min(fav, 0.10) - 0.05) * 10 + 0.21 * (min(sess, 25.0) - 13) / 10
     s -= 2.5 * max(0.0, resid_raw - 0.20) + 1.24 * max(0.0, resid - 0.20)
     if age > 40:
         s -= 1.19 * math.log(age / 40.0)
@@ -66,8 +68,11 @@ def game_score(g):
     if mx > 3 * max(1.0, med) and spike_age > 3:
         s -= 1.68
     if na <= 3:
-        s += 0.23 * (math.log(max(1.0, med)) - 5.5)
-        s += 0.24 * ((fav - 0.05) * 10 + (sess - 13) / 10)
+        # Young games: scale the bonus by observed days (na/3), so a game
+        # seen alive for 3 days keeps the full bonus while a 1-day
+        # lottery ticket only gets a third of it.
+        s += (na / 3.0) * 0.23 * (math.log(max(1.0, med)) - 5.5)
+        s += (na / 3.0) * 0.24 * ((fav - 0.05) * 10 + (sess - 13) / 10)
     return s
 
 def rank_snapshot(snap):
